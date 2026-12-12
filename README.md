@@ -77,6 +77,8 @@ wxpusher-hook uninstall --purge        # 卸载并删除本地 SPT
 
 配置、凭证和备份保存在 `~/.wxpusher-agent-notify-hook/`。也可以用 `WXPUSHER_SPT` 或 `WXPUSHER_SPT_FILE` 指定凭证。安装器会识别 `CODEX_HOME` 和 `CLAUDE_CONFIG_DIR`。升级时自动迁移旧目录并保留已有设置，命令路径变更后请在 Codex 中重新审核。
 
+从 1.0 升级时，旧路径仅保留脚本链接，供仍在运行的会话调用。卸载时会移除该链接。
+
 ## 常见问题
 
 **找不到 wxpusher-hook 命令**

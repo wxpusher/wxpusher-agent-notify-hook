@@ -266,11 +266,25 @@ class Isolated(unittest.TestCase):
         self.assertEqual(app.settings()["mode"], "preview")
         self.assertEqual(app.token(), FAKE)
         self.assertEqual((app.ROOT / "backups/original").read_bytes(), b"saved")
-        self.assertFalse(app.LEGACY.exists())
+        self.assertEqual(list(app.LEGACY.iterdir()), [app.LEGACY / app.PROGRAM.name])
         for path in self.targets.values():
             self.assertNotIn(str(app.LEGACY), path.read_text())
             self.assertEqual(len(app.read_json(path)["hooks"]["Stop"]), 1)
         self.assertEqual(self.run_cli(app.CLI, "doctor").returncode, 0)
+
+    def test_active_sessions_after_migration(self):
+        self.prepare_legacy()
+        commands = {tool: app.read_json(path)["hooks"]["Stop"][0]["hooks"][0]["command"]
+                    for tool, path in self.targets.items()}
+        self.install()
+        self.install()
+        for tool, cmd in commands.items():
+            r = self.run_cli("sh", "-c", cmd, stdin=json.dumps(STOP))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.strip(), "{}" if tool == "codex" else "")
+            self.assertIn("模拟发送", (app.ROOT / f"last-{tool}.json").read_text())
+        self.assertEqual(self.run_cli(app.CLI, "uninstall").returncode, 0)
+        self.assertFalse(app.LEGACY.exists())
 
     def test_migration_rollback(self):
         self.prepare_legacy()

@@ -67,6 +67,8 @@ wxpusher-hook uninstall --purge        # Also remove the local SPT
 
 Settings, the SPT and backups live in `~/.wxpusher-agent-notify-hook/`. You can supply a token using `WXPUSHER_SPT` or `WXPUSHER_SPT_FILE`. The installer honors `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. Updates migrate the previous directory and preserve existing preferences. Review the new command in Codex after a path change.
 
+Upgrades from 1.0 keep only a script symlink at the old location for active sessions. Uninstall removes that link.
+
 ## Troubleshooting
 
 If the shell cannot find the command, use `~/.local/bin/wxpusher-hook`. If the test message fails, check the app account, SPT and OS notification permissions. If only real sessions fail, run `wxpusher-hook doctor`, restart your client and inspect hook trust. For duplicates, check for older project-level scripts.

@@ -23,7 +23,7 @@ import time
 import urllib.request
 import warnings
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 HOME = Path.home()
 ROOT = HOME / ".wxpusher-agent-notify-hook"
 LEGACY = HOME / ".config/wxpusher-agent-notify-hook"
@@ -472,6 +472,14 @@ def check_cli():
         raise Problem(f"已有同名程序，未覆盖 {CLI}")
 
 
+def remove_legacy_link():
+    link = LEGACY / PROGRAM.name
+    if not LEGACY.is_symlink() and link.is_symlink() and link.readlink() == PROGRAM:
+        link.unlink()
+        with contextlib.suppress(OSError):
+            LEGACY.rmdir()  # Leave unrelated files untouched.
+
+
 def install(args):
     check_cli()
     choice = args.tools or ("both" if args.yes else choose_tools())
@@ -496,9 +504,14 @@ def install(args):
     if migrate:
         LEGACY.rename(ROOT)
     try:
+        if migrate:
+            # Active clients can keep the command captured at session start.
+            LEGACY.mkdir(mode=0o700)
+            (LEGACY / PROGRAM.name).symlink_to(PROGRAM)
         apply(changes)
     except BaseException:
         if migrate:
+            remove_legacy_link()
             ROOT.rename(LEGACY)
         raise
     print("已安装", "、".join(LABELS[k] for k in tools), "·", VERSION)
@@ -516,6 +529,7 @@ def uninstall(purge):
     if purge:
         changes[SECRET] = (None, None)
     apply(changes)
+    remove_legacy_link()
     print("已移除本工具的 Hook。保留配置备份。" + ("" if purge else "保留本地 SPT。"))
 
 
