@@ -6,7 +6,6 @@ import contextlib
 from datetime import datetime
 import getpass
 import hashlib
-import html
 import json
 import os
 from pathlib import Path
@@ -23,7 +22,7 @@ import time
 import urllib.request
 import warnings
 
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 HOME = Path.home()
 ROOT = HOME / ".wxpusher-agent-notify-hook"
 LEGACY = HOME / ".config/wxpusher-agent-notify-hook"
@@ -154,7 +153,7 @@ def clean(text):
         return ""
     text = re.sub(r"-----BEGIN [^-]*PRIVATE KEY-----.*?(?:-----END [^-]*PRIVATE KEY-----|\Z)",
                   "[隐藏私钥]", text, flags=re.S)
-    text = re.sub(r"(?i)\b(?:SPT_|AT_|sk-|ghp_|github_pat_)[\w-]+", "***", text)
+    text = re.sub(r"(?i)\b(?:SPT_|AT_|sk-|ghp_|github_pat_)[\w-]+", "〔已隐藏〕", text)
     text = re.sub(r"""(?i)\b(?:password|passwd|token|appToken|api[_-]?key|access[_-]?token|secret|authorization)["']?\s*[:=]\s*[^\n]+""",
                   "[已隐藏]", text)
     return re.sub(r"(?i)\bBearer\s+\S+", "Bearer ***", text)
@@ -211,7 +210,7 @@ def classify(tool, event, cfg):
     if not cfg["enabled"] or event.get("agent_id") or name not in EVENTS[tool]:
         return None
     if name == "Stop" and cfg["stop"]:
-        return "本轮已完成"
+        return "已回复"
     if name == "Notification" and cfg["waiting"]:
         return PROMPTS.get(event.get("notification_type"))
     if name == "StopFailure" and cfg["failure"]:
@@ -223,38 +222,108 @@ def clip(text, limit):
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
+# Keep Markdown intact. Flexmark autolinks can include adjacent Chinese punctuation.
+_LIST = re.compile(r"(?:[-+*]|[0-9]{1,9}\.)[ \t]+")
+_INLINE = re.compile(
+    r"(?P<code>(?P<ticks>`+)[^`\n]+(?P=ticks))"
+    r"|(?P<auto><https?://[^<>\s]+>)"
+    r"|\]\(https?://[^<>\s]*\)"
+    r"|(?P<local>!?\[(?P<label>[^\]\n]*)\]\((?:file:/+|sandbox:/|/Users/|/home/|/private/|/tmp/|[A-Z]:[\\/])[^)\n]*\))"
+    r"|(?P<url>(?<![<(])https?://[^\s<>`|，。！？；：、）】》”’]+)(?=[，。！？；：、）】》”’])"
+    r"|(?P<tag><)",
+    re.I,
+)
+
+
+def inline_text(text):
+    """Display metadata literally, including project names containing Markdown."""
+    fence = "`" * (1 + max((len(r) for r in re.findall(r"`+", text)), default=0))
+    return f"{fence} {text} {fence}" if "`" in text else f"`{text}`"
+
+
+def format_inline(match):
+    if match["local"]:
+        # Absolute paths refer to the developer's computer, not the phone.
+        return inline_text(match["label"] or "本地文件")
+    if match["url"]:
+        url = match["url"].rstrip("*")
+        return "<" + url + ">" + match["url"][len(url):]
+    if match["tag"]:
+        return "&lt;"
+    return match[0]
+
+
+def markdown_reply(text, limit):
+    text = clean(text).replace("\r\n", "\n").replace("\r", "\n").strip("\n")
+    if not text.strip():
+        return ""
+    truncated = len(text) > limit
+    body = text[:limit]
+    if truncated:
+        # Avoid turning a partial link into a different, clickable URL.
+        partial = re.search(r"!?\[[^\]\n]*\]\([^\n)]*$|<?https?://[^\s<>]*$", body, re.I)
+        if partial and not text[limit].isspace() and not body.endswith(")"):
+            body = body[:partial.start()]
+    lines = []
+    fence = ""
+    for line in body.split("\n"):
+        delimiter = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if fence:
+            if delimiter and delimiter[1].startswith(fence) and not line[delimiter.end():].strip():
+                fence = ""
+        elif delimiter:
+            fence = delimiter[1]
+        elif not line.startswith(("    ", "\t")):
+            # WxPusher's Markdown parser needs a blank line before a list or table.
+            if lines and lines[-1].strip() and not lines[-1][0].isspace():
+                if ((_LIST.match(line) and not _LIST.match(lines[-1]))
+                        or (line.startswith("|") and not lines[-1].startswith("|"))):
+                    lines.append("")
+            line = _INLINE.sub(format_inline, line)
+        lines.append(line)
+    if fence:
+        lines.append(fence)
+    if truncated:
+        lines.extend(["", "> 回复已截断，请回到原会话查看全文。"])
+    return "\n".join(lines).strip("\n")
+
+
 def render(tool, event, state, mode):
     name = event.get("hook_event_name")
     label = LABELS.get(tool, "WxPusher")
-    colors = {"Stop": ("✅", "#09725a"), "StopFailure": ("❌", "#b32635"),
-              "Test": ("📲", "#2356a2")}
-    icon, color = colors.get(name, ("🔔", "#a85a00"))
-    project = clip(clean(Path(event.get("cwd") or "").name), 72)
+    icon = {"Stop": "✅", "StopFailure": "❌", "Test": "📲"}.get(name, "🔔")
+    project = clip(" ".join(clean(Path(event.get("cwd") or "").name).split()), 72)
     heading = reply = ""
     if mode != "status" and name != "Test":
         with contextlib.suppress(OSError, ValueError, sqlite3.Error):
-            heading = clip(" ".join(title(tool, event).split()), 120)
+            heading = " ".join(title(tool, event).split())
         if name == "Stop":
-            reply = clip(clean(event.get("last_assistant_message")), 500 if mode == "preview" else 10000)
-    summary = clip(f"{icon} {label} · {state}" + (" · " + (heading or project) if heading or project else ""), 100)
-    esc = html.escape
-    when = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z")
-    parts = [
-        f'<div style="padding:16px;border-left:4px solid {color};line-height:1.65">',
-        f'<strong style="font-size:19px;color:{color}">{icon} {label} · {state}</strong>',
-        f'<p style="font-size:13px;color:#737880">{when}</p>',
-    ]
-    if project:
-        parts.append(f"<p>项目 · <b>{esc(project)}</b></p>")
-    if heading:
-        parts.append(f"<p>会话 · {esc(heading)}</p>")
+            reply = markdown_reply(event.get("last_assistant_message"), 500 if mode == "preview" else 10000)
+
+    # WxPusher displays the plain-text summary and timestamp above the Markdown body.
+    subject = heading or project
+    summary = f"{icon} {label} {state}" + (f" · {subject}" if subject else "")
+    # The API counts UTF-16 units, including two units for most emoji.
+    encoded = summary.encode("utf-16-le")
+    if len(encoded) > 200:
+        summary = encoded[:198].decode("utf-16-le", "ignore") + "…"
+    parts = []
+    if project and heading and project != heading:
+        parts.append("项目 · " + inline_text(project))
     if reply:
-        parts.append('<hr><div style="overflow-wrap:anywhere">' + esc(reply).replace("\n", "<br>") + "</div>")
+        parts.append(reply)
+    elif name == "Test":
+        parts.append("**推送已连接**\n\n试着让 Codex 或 Claude Code 回复一句话，"
+                     "然后在手机上查看通知。\n\n[查看 WxPusher 使用说明](https://wxpusher.zjiecode.com/docs/)")
+    elif name == "Stop":
+        parts.append(f"请打开 {label} 会话查看回复。")
+    elif name == "StopFailure":
+        parts.append("请回到原会话查看错误详情，再决定是否重试。")
+    elif event.get("notification_type") == "permission_prompt":
+        parts.append("请回到原会话，查看并处理授权请求。")
     else:
-        hints = {"Stop": "打开对应会话查看回复。", "Test": "收到这条消息说明 WxPusher 推送通道正常。",
-                 "StopFailure": "请打开会话检查错误并决定是否重试。"}
-        parts.append("<p>" + hints.get(name, "请回到 Claude Code 会话处理请求。") + "</p>")
-    return dict(content="".join(parts) + "</div>", summary=summary, contentType=2)
+        parts.append("请回到原会话回答问题或完成操作。")
+    return dict(content="\n\n".join(parts), summary=summary, contentType=3)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

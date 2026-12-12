@@ -44,10 +44,10 @@ class Isolated(unittest.TestCase):
         r = self.run_cli("bash", SOURCE / "install.sh", "--yes", *args, **env)
         self.assertEqual(r.returncode, 0, r.stderr)
 
-    def test_html_modes(self):
+    def test_markdown_modes(self):
         for mode in app.MODES:
-            msg = app.render("codex", STOP, "本轮已完成", mode)
-            self.assertEqual(msg["contentType"], 2)
+            msg = app.render("codex", STOP, "已回复", mode)
+            self.assertEqual(msg["contentType"], 3)
             text = json.dumps(msg, ensure_ascii=False)
             self.assertIn("测试项目", text)
             for word in (FAKE, "/private", "<img", "session"):
@@ -59,10 +59,11 @@ class Isolated(unittest.TestCase):
         for mode in app.MODES:
             for text in (None, "", '"😀' * 40000, "&" * 70000):
                 msg = app.render("claude", dict(STOP, last_assistant_message=text, session_title="a"*300),
-                                 "本轮已完成", mode)
+                                 "已回复", mode)
                 self.assertLessEqual(len(msg["summary"]), 100)
                 self.assertLessEqual(len(msg["content"].encode()), 65535)
-                self.assertTrue(msg["content"].endswith("</div>"))
+                self.assertNotIn("<div", msg["content"])
+                self.assertTrue(msg["content"].strip())
 
     def test_redaction(self):
         text = FAKE + '\n"password":"bad"\napi_key=bad\nBearer bad\n-----BEGIN PRIVATE KEY-----bad'
@@ -117,7 +118,7 @@ class Isolated(unittest.TestCase):
         self.assertEqual(req.full_url, app.API)
         self.assertEqual(req.get_method(), "POST")
         self.assertEqual(json.loads(req.data)["spt"], FAKE)
-        self.assertEqual(json.loads(req.data)["contentType"], 2)
+        self.assertEqual(json.loads(req.data)["contentType"], 3)
 
     def test_dedup_and_retry(self):
         with patch.object(app, "send", return_value="ok") as send:
@@ -294,3 +295,51 @@ class Isolated(unittest.TestCase):
         self.assertEqual(self.targets["codex"].read_bytes(), previous)
         self.assertTrue((app.LEGACY / "spt").is_file())
         self.assertFalse(app.ROOT.exists())
+
+    def test_markdown_delivery(self):
+        body = ("### 修复说明\n\n**结果**\n- [查看提交](https://example.org/a_(b)?p=1&x=2#files)\n"
+                "- [下载](https://wxpusher.zjiecode.com/download/)\n\n"
+                "参考 https://example.org/guide。\n\n"
+                "表格\n|项目|结果|\n|---|---|\n|A|通过|\n\n"
+                "```html\n<a href=\"https://example.org\">示例</a>\n```")
+        for tool in app.TARGETS:
+            with patch.object(app, "send", return_value="ok") as send:
+                app.dispatch(tool, dict(STOP, last_assistant_message=body))
+                msg = send.call_args.args[1]
+                self.assertEqual(msg["contentType"], 3)
+                self.assertIn("已回复 · 任务标题", msg["summary"])
+                self.assertNotIn("任务标题", msg["content"])
+                self.assertIn("项目 · `测试项目`", msg["content"])
+                expected = (body.replace("**结果**\n", "**结果**\n\n")
+                            .replace("表格\n", "表格\n\n")
+                            .replace("https://example.org/guide。", "<https://example.org/guide>。"))
+                self.assertTrue(msg["content"].endswith(expected), msg["content"])
+
+    def test_markdown_preserves_code_and_urls(self):
+        for text in ["[例子](https://example.org/)。", "<https://example.org/a?b=2&c=3>",
+                     "`<strong>`", "`https://example.org/。`", "    <a href='foo'>",
+                     "~~~python\nprint('<x>')\n~~~", "- x\n  - y\n- z", "> 引用\n\n正文"]:
+            self.assertEqual(app.markdown_reply(text, 500), text)
+        self.assertEqual(app.markdown_reply("步骤\n1. a\n2. b", 500), "步骤\n\n1. a\n2. b")
+
+    def test_truncated_reply(self):
+        code = app.markdown_reply("```py\n" + "x"*900 + "\n```", 500)
+        self.assertIn("\n```\n\n> 回复已截断", code)
+        self.assertNotIn("https://", app.markdown_reply("结果 [链接](https://example.com/long)", 21))
+        self.assertNotIn("回复已截断", app.markdown_reply("x" * 500, 500))
+        msg = app.render("codex", dict(STOP, session_title="🎉" * 100), "已回复", "full")
+        self.assertLessEqual(len(msg["summary"].encode("utf-16-le")), 200)
+
+    def test_local_file_references(self):
+        body = "[文件](/Users/name/project/README.md) 和 [提交](https://example.org/commit)"
+        self.assertEqual(app.markdown_reply(body, 500), "`文件` 和 [提交](https://example.org/commit)")
+
+    def test_notifications_and_test_are_markdown(self):
+        for name in ["StopFailure", "Notification", "Test"]:
+            event = dict(STOP, hook_event_name=name, notification_type="permission_prompt")
+            msg = app.render("claude", event, "等待授权", "full")
+            self.assertEqual(msg["contentType"], 3)
+            self.assertNotIn("img", msg["content"])
+            self.assertNotIn(FAKE, msg["content"])
+            if name == "Test":
+                self.assertIn("](https://wxpusher.zjiecode.com/docs/)", msg["content"])

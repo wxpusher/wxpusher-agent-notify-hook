@@ -24,24 +24,20 @@ curl -fsSL https://raw.githubusercontent.com/wxpusher/wxpusher-agent-notify-hook
 
 ## 会收到什么
 
-例如，你让 Codex 跑完测试后总结结果，离开电脑后可以在手机上看到这样的消息。
+手机消息示例，使用 WxPusher 的 Markdown 渲染器和详情页样式在本地生成。
 
-> **✅ Codex · 本轮已完成 · 修复订单导出**
->
-> 项目 · **shop-api**
->
-> 会话 · 修复订单导出
->
-> 已修复中文文件名乱码。新增 2 个回归测试，全部 48 个测试通过。
+<img src="docs/images/reply-light.png" alt="浅色模式下的 Codex 回复，包含测试结果、列表、代码和可点击链接" width="310"> <img src="docs/images/reply-dark.png" alt="深色模式下的同一条回复" width="310">
 
 | 手机提醒 | 触发条件 | 接下来可以做什么 |
 | --- | --- | --- |
-| 本轮已完成 | Codex 或 Claude Code 结束本轮回复 | 阅读结果，决定是否继续提问 |
+| 已回复 | Codex 或 Claude Code 结束本轮回复 | 阅读结果，决定是否继续提问 |
 | 等待授权 | Claude Code 发出权限提醒 | 回到原会话检查并批准或拒绝 |
 | 等待回答或处理 | Claude Code 发出输入请求 | 回到原会话回答问题或完成操作 |
 | 响应失败 | Claude Code 发出 `StopFailure` | 查看原因并决定是否重试 |
 
-默认使用 `full` 模式，完成通知以 HTML 发送项目名、会话标题和最后一轮回复，正文最多 10000 字。标题不可用时仍会发送回复。通知只表示本轮响应结束，任务是否成功请以回复内容为准。授权和回答都在原客户端完成。
+所有通知均使用 Markdown。默认 `full` 模式保留回复里的网页链接、标题、列表、表格和代码块，最多发送 10000 字，超长时提示截断。手机无法打开电脑上的本地文件，常见本地文件链接会显示为文件名。
+
+通知只表示本轮响应结束，任务是否成功请以回复内容为准。授权和回答都在原客户端完成。
 
 不会为每次工具调用、子代理结束或空闲状态发送提醒。等待提醒取决于 Claude Code 版本和实际发出的事件。详见 [Codex Hooks](https://developers.openai.com/codex/hooks/) 和 [Claude Code Hooks](https://code.claude.com/docs/en/hooks)。
 

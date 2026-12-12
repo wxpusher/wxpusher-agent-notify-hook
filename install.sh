@@ -18,7 +18,7 @@ elif [[ -n ${BASH_SOURCE[0]:-} && -f ${BASH_SOURCE[0]} ]]; then
 else
     curl -fsSL "https://raw.githubusercontent.com/$repo/main/wxpusher_hook.py" -o "$file"
 fi
-sha256=1fc31c8897ceffd7b4e5d96be77015ec9d476771bd5633d41def56874270f6f7
+sha256=6f96fdd13ca74fca1bd7fc37f690387945690c4a29c5a46b3d23c24a4de39ba3
 "$python" -I -c 'import hashlib, sys
 if hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest()!=sys.argv[2]:
     sys.exit("安装文件校验失败，请重新获取同一版本。")' "$file" "$sha256"

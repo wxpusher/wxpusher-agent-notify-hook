@@ -32,7 +32,11 @@ The wizard is in Chinese.
 | Approval or input needed | Claude Code emits a supported Notification | Return to the session to review the request |
 | Response failed | Claude Code emits StopFailure | Check the error and decide whether to retry |
 
-The default `full` mode sends an HTML notification with the project name, available session title and up to 10,000 characters of the final reply. A completed turn does not guarantee the task succeeded. Approvals happen in the original client. Tool calls, subagent completions and idle events are ignored.
+Notifications use Markdown. The default `full` mode includes the project name, available session title and up to 10,000 characters of the final reply. Web links, headings, lists, tables and code blocks retain their formatting. Common local file links appear as labels because the phone cannot open files on your computer.
+
+[Light preview](docs/images/reply-light.png) · [Dark preview](docs/images/reply-dark.png)
+
+A completed turn does not guarantee the task succeeded. Approvals happen in the original client. Tool calls, subagent completions and idle events are ignored.
 
 ## Manage
 
