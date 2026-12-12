@@ -1,22 +1,8 @@
 # wxpusher-agent-notify-hook
 
-Get a phone alert when Codex or Claude Code finishes a reply, even with both mobile clients closed. Read the result in WxPusher. If Claude Code needs your input, return to the original session to act.
+Let Codex or Claude Code work on your computer while you step away. WxPusher sends replies and Claude Code requests for input to your phone, even when both mobile clients are closed.
 
-```mermaid
-sequenceDiagram
-    participant A as Codex / Claude Code
-    participant H as Local hook
-    participant W as WxPusher
-    actor U as Phone user
-    A->>H: Turn ends or Claude Code requests input
-    H->>W: Send an HTML message using your SPT
-    W-->>U: Deliver a phone notification
-    alt Turn complete
-        U->>U: Read the title and reply
-    else Action needed
-        U->>A: Open the session to approve, answer or retry
-    end
-```
+![WxPusher alerts your phone when Codex or Claude Code replies. Read the result on your phone or return to the session if you need to act.](docs/images/how-it-works-en.svg)
 
 [中文](README.md) · [Get the WxPusher app](https://wxpusher.zjiecode.com/download/) · [Get an SPT](https://wxpusher.zjiecode.com/api/qrcode/RwjGLMOPTYp35zSYQr0HxbCPrV9eU0wKVBXU1D5VVtya0cQXEJWPjqBdW3gKLifS.jpg)
 

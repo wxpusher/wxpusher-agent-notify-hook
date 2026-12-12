@@ -1,22 +1,8 @@
 # wxpusher-agent-notify-hook
 
-手机上没打开 Codex 或 Claude，也能及时知道 AI 做到了哪一步。电脑上的助手完成回复，或 Claude Code 需要你授权时，WxPusher 会把消息发到手机。你可以先读结果，再决定是否回到会话继续处理。
+离开电脑后，手机上不用一直开着 Codex 或 Claude。AI 回复了，WxPusher 会把结果发到手机。Claude Code 在等你确认时，也会有提醒。
 
-```mermaid
-sequenceDiagram
-    participant A as 电脑上的 Codex / Claude Code
-    participant H as 本地 Hook
-    participant W as WxPusher
-    actor U as 手机用户
-    A->>H: 本轮结束，或 Claude Code 需要处理
-    H->>W: 用 SPT 发送 HTML 消息
-    W-->>U: 手机收到通知
-    alt 本轮已完成
-        U->>U: 阅读会话标题和回复
-    else 需要授权、回答或重试
-        U->>A: 打开对应会话处理
-    end
-```
+![电脑上的 AI 工作时，WxPusher 把提醒发到手机。回复好了就直接看结果，需要确认就回到原会话处理。](docs/images/how-it-works.svg)
 
 [English](README_EN.md) · [下载 WxPusher App](https://wxpusher.zjiecode.com/download/) · [扫码获取 SPT](https://wxpusher.zjiecode.com/api/qrcode/RwjGLMOPTYp35zSYQr0HxbCPrV9eU0wKVBXU1D5VVtya0cQXEJWPjqBdW3gKLifS.jpg)
 

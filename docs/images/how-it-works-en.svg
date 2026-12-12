@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 332" width="960" height="332" role="img" aria-labelledby="title desc">
+  <title id="title">Get AI replies on your phone</title>
+  <desc id="desc">Codex or Claude Code runs on your computer. WxPusher alerts your phone. Read the reply there, or return to the session if you need to act.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1">
+      <stop stop-color="#eaf9ff"/><stop offset="1" stop-color="#dbf6ec"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".35" y2="1">
+      <stop stop-color="#bcefe5"/><stop offset="1" stop-color="#78cdbf"/>
+    </linearGradient>
+    <style>
+      text { font-family: -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; fill: #133452; }
+      .title { font-size: 24px; font-weight: 700; }
+      .detail { font-size: 18px; fill: #405f73; }
+      .line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect width="960" height="332" rx="24" fill="#f3f8fb"/>
+
+  <!-- Laptop and assistant -->
+  <g transform="translate(148 155)">
+    <ellipse cy="69" rx="125" ry="8" fill="#dce9ee"/>
+    <rect x="-101" y="-80" width="202" height="141" rx="13" fill="#193952"/>
+    <rect x="-93" y="-72" width="186" height="123" rx="7" fill="url(#sky)"/>
+    <circle cy="-76" r="1.8" fill="#99b1c8"/>
+    <path d="M-120 56H120V60Q119 69 106 69H-106Q-119 69-120 60Z" fill="#7997ad"/>
+    <path d="M-120 56H120V60H-120Z" fill="#b3ccdc"/>
+    <path d="M-23 56H23L18 61H-18Z" fill="#496a82"/>
+    <path d="M0-49V-40" stroke="#18516b" stroke-width="4"/>
+    <circle cy="-51" r="5" fill="#04a587"/>
+    <rect x="-46" y="-27" width="92" height="24" rx="9" fill="#12b699"/>
+    <rect x="-38" y="-41" width="76" height="54" rx="21" stroke="#137f79" stroke-width="3" fill="white"/>
+    <rect x="-30" y="-33" width="60" height="37" rx="15" fill="#153a55"/>
+    <path d="M-13-19V-13M13-19V-13" class="line" stroke="#61f8cb" stroke-width="5"/>
+    <path d="M-5-10Q0-5 5-10" class="line" stroke="white" stroke-width="2.5"/>
+    <path d="M-67-46q0 10-10 10 10 0 10 10 0-10 10-10-10 0-10-10M60-15q0 8-8 8 8 0 8 8 0-8 8-8-8 0-8-8" fill="#ffb63f"/>
+    <rect x="-52" y="27" width="104" height="8" rx="4" fill="#cae0e6"/>
+    <rect x="-52" y="27" width="74" height="8" rx="4" fill="#08ac8a"/>
+    <text y="115" class="title" text-anchor="middle">AI at work</text>
+    <text y="145" class="detail" text-anchor="middle">Codex / Claude Code</text>
+  </g>
+
+  <!-- An alert travels to the phone -->
+  <path d="M263 156C285 155 287 111 319 106" class="line" stroke="#139d89" stroke-width="3.5" stroke-dasharray="4 8"/>
+  <g transform="translate(311 110) rotate(9)">
+    <path d="M-13-4 42-30 27 19 9 7 0 17 0 2Z" fill="#12b399"/>
+    <path d="M0 2 42-30 9 7 0 17Z" fill="#087869"/>
+    <path d="M0 2 42-30 5 5 0 17Z" fill="#a4f3df"/>
+  </g>
+
+  <!-- Phone -->
+  <g transform="translate(443 139)">
+    <ellipse cy="95" rx="84" ry="7" fill="#dce9ee"/>
+    <rect x="-56" y="-100" width="112" height="195" rx="22" fill="#183851"/>
+    <rect x="-50" y="-94" width="100" height="183" rx="17" fill="url(#glass)"/>
+    <path d="M-50 47Q-20 69 50 17V71Q50 89 32 89H-32Q-50 89-50 71Z" fill="#55baa9"/>
+    <rect x="-15" y="-89" width="30" height="6" rx="3" fill="#183851"/>
+    <rect x="-17" y="79" width="34" height="4" rx="2" fill="white"/>
+    <text text-anchor="middle" y="-44" font-size="27" font-weight="600">10:28</text>
+    <path d="M68-53Q80-41 68-29M78-62Q98-41 78-20" class="line" stroke="#f5a427" stroke-width="5"/>
+    <rect x="-92" y="-21" width="184" height="67" rx="15" fill="#163d54" opacity=".1"/>
+    <rect x="-92" y="-26" width="184" height="67" rx="15" fill="white" stroke="#c3dde3"/>
+    <rect x="-82" y="-14" width="43" height="43" rx="13" fill="#009c7b"/>
+    <path d="M-73 14Q-70 10-70 6Q-70-5-60.5-5Q-51-5-51 6Q-51 10-48 14Z" fill="white"/>
+    <circle cx="-60.5" cy="16" r="3.2" fill="white"/>
+    <circle cx="-60.5" cy="-5" r="2.5" fill="white"/>
+    <text x="-29" y="5" font-size="19" font-weight="700">WxPusher</text>
+    <path d="M-27 18H49" class="line" stroke="#c8dce4" stroke-width="5"/>
+    <text y="131" class="title" text-anchor="middle">Phone notification</text>
+    <text y="161" class="detail" text-anchor="middle">AI apps can stay closed</text>
+  </g>
+
+  <!-- Two possible next steps -->
+  <g class="line" stroke="#6b91a4" stroke-width="3.5">
+    <path d="M547 147H557Q573 147 573 129V103Q573 91 587 91H608M547 147H557Q573 147 573 163V223Q573 237 587 237H608"/>
+    <path d="M600 83L609 91 600 99M600 229L609 237 600 245"/>
+  </g>
+  <g transform="translate(624 32)">
+    <rect width="310" height="118" rx="19" fill="white" stroke="#c5e4db" stroke-width="2"/>
+    <circle cx="50" cy="59" r="30" fill="#d7f7eb"/>
+    <path d="M36 59L46 69 65 48" class="line" stroke="#008469" stroke-width="6"/>
+    <text x="96" y="51" class="title">Reply ready</text>
+    <text x="96" y="85" class="detail">Read it on your phone</text>
+  </g>
+  <g transform="translate(624 178)">
+    <rect width="310" height="118" rx="19" fill="white" stroke="#f1debd" stroke-width="2"/>
+    <circle cx="50" cy="59" r="30" fill="#fff0d2"/>
+    <path d="M38 43H62Q68 43 68 49V63Q68 69 62 69H51L41 77V69H38Q32 69 32 63V49Q32 43 38 43" fill="#e58a11"/>
+    <path d="M45 52Q45 48 50 48C57 48 57 54 52 56Q50 57 50 59" class="line" stroke="white" stroke-width="3"/>
+    <circle cx="50" cy="64" r="1.7" fill="white"/>
+    <text x="96" y="51" class="title">Input needed</text>
+    <text x="96" y="85" class="detail">Return to the chat</text>
+  </g>
+</svg>
