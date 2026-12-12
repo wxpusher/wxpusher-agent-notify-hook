@@ -5,13 +5,18 @@ permissions:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-24.04, macos-latest]
         python: ['3.9', '3.12', '3.14']
+        exclude:
+          # setup-python publishes macOS 3.9 only for Intel runners.
+          - os: macos-latest
+            python: '3.9'
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - run: bash -n install.sh && python checksums.py && git diff --exit-code
