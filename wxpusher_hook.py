@@ -23,9 +23,10 @@ import time
 import urllib.request
 import warnings
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 HOME = Path.home()
-ROOT = HOME / ".config/wxpusher-agent-notify-hook"
+ROOT = HOME / ".wxpusher-agent-notify-hook"
+LEGACY = HOME / ".config/wxpusher-agent-notify-hook"
 CONFIG = ROOT / "config.json"
 SECRET = ROOT / "spt"
 PROGRAM = ROOT / "wxpusher_hook.py"
@@ -38,17 +39,16 @@ PROMPTS = {"permission_prompt": "等待授权", "elicitation_dialog": "等待回
            "elicitation_url_dialog": "等待处理", "agent_needs_input": "等待输入"}
 EVENTS = {"codex": ["Stop"], "claude": ["Stop", "Notification", "StopFailure"]}
 MODES = ["status", "preview", "full"]
-DEFAULT = dict(mode="status", enabled=True, stop=True, waiting=True, failure=True)
+DEFAULT = dict(mode="full", enabled=True, stop=True, waiting=True, failure=True)
 API = "https://wxpusher.zjiecode.com/api/send/message/simple-push"
-APP_URL = "https://wxpusher.zjiecode.com/docs/download.html"
+APP_URL = "https://wxpusher.zjiecode.com/download/"
 SPT_URL = "https://wxpusher.zjiecode.com/api/qrcode/RwjGLMOPTYp35zSYQr0HxbCPrV9eU0wKVBXU1D5VVtya0cQXEJWPjqBdW3gKLifS.jpg"
 # Offline QR matrices, including the quiet zone. The second is the official WeChat scan target.
-# https://wxpusher.zjiecode.com/docs/download.html
-APP_QR = (41,
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAfyY8n8Agg/MIIBdQvbXQC6soqugF1ikZdAIK37KCAf1VVX8AALs"
-    "FAABfP6GfAC88L03gA9o1zWAOnShC+AC1wZbgAmM/No4ApIit2gDN7J5iAD1FKSxAAD2+3aAYRvjfYAD"
-    "Ih2n4B9aM1mwCQSyUkgF2VxCaAL19JO4AQ2ugfAAAJq5ioB/NZPVgCCgJWOAF1RGn6ALrNiM+AXVcJOQ"
-    "AggCcbgB/Vj34gAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+# https://wxpusher.zjiecode.com/download/
+APP_QR = (37,
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAH9DEfwCCOOoIBddiV0Aukdi6AXTsxdAIKKKggH9VVfwAAIIgABRhUy"
+    "UARN2fGAXSTrdAGFrp0ABX/VQQAA7dsYAXHI7EAHC2QAAY+qFBAEX5mzgHmfneQApK7SAB9k0foAAPfY"
+    "6Af1jFRAIJsuJgF0Gz+QC6Mc3oBdU6BMAgnupwAf2ZeRAAAAAAAAAAAAAAAAAAAAAAAAAA=="
 )
 
 # http://weixin.qq.com/q/02IlXdUxIQcYj10000M077
@@ -76,17 +76,18 @@ def read_json(path):
     return data
 
 
-def settings():
-    cfg = {**DEFAULT, **read_json(CONFIG)}
+def settings(root=None):
+    path = (root or ROOT) / CONFIG.name
+    cfg = {**DEFAULT, **read_json(path)}
     if cfg["mode"] not in MODES or any(type(cfg[k]) is not bool for k in DEFAULT if k != "mode"):
-        raise Problem(f"配置值无效，请检查 {CONFIG}。")
+        raise Problem(f"配置值无效，请检查 {path}。")
     return cfg
 
 
-def token():
+def token(root=None):
     value = os.getenv("WXPUSHER_SPT", "").strip()
     if not value:
-        path = Path(os.getenv("WXPUSHER_SPT_FILE") or SECRET).expanduser()
+        path = Path(os.getenv("WXPUSHER_SPT_FILE") or (root or ROOT) / SECRET.name).expanduser()
         if path.exists():
             value = path.read_text(encoding="utf-8").strip()
     return value
@@ -340,7 +341,8 @@ def owned(item, tool):
         args = shlex.split(item.get("command") or "")
     except ValueError:
         return False
-    return len(args) == 5 and args[1:] == ["-I", str(PROGRAM), "hook", tool]
+    return (len(args) == 5 and args[1] == "-I" and args[3:] == ["hook", tool]
+            and args[2] in (str(PROGRAM), str(LEGACY / PROGRAM.name)))
 
 
 def merged(tool, install):
@@ -427,8 +429,8 @@ def test_push(value):
     print(send(value, render("", {"hook_event_name": "Test"}, "推送测试", "status")))
 
 
-def configure_secret(interactive, skip_test):
-    value = token()
+def configure_secret(interactive, skip_test, root=None):
+    value = token(root)
     external = bool(os.getenv("WXPUSHER_SPT") or os.getenv("WXPUSHER_SPT_FILE"))
     if external:
         print("使用环境变量指定的凭证。请确保启动客户端时也有相同环境变量。")
@@ -474,17 +476,31 @@ def install(args):
     check_cli()
     choice = args.tools or ("both" if args.yes else choose_tools())
     tools = list(TARGETS) if choice == "both" else [choice]
+    migrate = not ROOT.exists() and not LEGACY.is_symlink() and (LEGACY / PROGRAM.name).is_file()
+    if migrate:
+        # Repoint every previously registered client, including those omitted on reinstall.
+        for tool in TARGETS:
+            if tool not in tools and merged(tool, False) != read_json(TARGETS[tool]):
+                tools.append(tool)
     changes = agent_changes(tools, True)
-    cfg = settings()
+    current = LEGACY if migrate else ROOT
+    cfg = settings(current)
     if args.mode:
         cfg["mode"] = args.mode
-    elif not args.yes:
-        cfg["mode"] = choose_mode(cfg["mode"])
-    changes.update(configure_secret(not args.yes, args.skip_test))
+    if cfg["mode"] == "full":
+        print("完整模式会推送会话标题和本轮回复（最多 10000 字）。可用 wxpusher-hook config --mode preview 改为预览。")
+    changes.update(configure_secret(not args.yes, args.skip_test, current))
     changes[PROGRAM] = (Path(__file__).read_bytes(), 0o600)
     changes[CLI] = (launcher(), 0o700)
     changes[CONFIG] = (encode(cfg), 0o600)
-    apply(changes)
+    if migrate:
+        LEGACY.rename(ROOT)
+    try:
+        apply(changes)
+    except BaseException:
+        if migrate:
+            ROOT.rename(LEGACY)
+        raise
     print("已安装", "、".join(LABELS[k] for k in tools), "·", VERSION)
     print("重启客户端，发送一次简单提问，确认手机收到本轮通知。")
     if "codex" in tools:
@@ -558,7 +574,7 @@ def update(source):
             with urllib.request.urlopen(base + "wxpusher_hook.py", timeout=10) as response:
                 data = response.read(1024 * 1024)
         except (OSError, IndexError, ValueError):
-            raise Problem("无法获取更新。私有仓库请先 git pull，再用 update --source .")
+            raise Problem("无法获取更新。请检查网络，或在最新源码目录执行 wxpusher-hook update --source .")
     if not expected or hashlib.sha256(data).hexdigest() != expected:
         raise Problem("更新校验失败。")
     with tempfile.TemporaryDirectory() as tmp:

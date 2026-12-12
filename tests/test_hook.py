@@ -23,10 +23,11 @@ class Isolated(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(prefix="hook ' 中文 ")
         self.addCleanup(tmp.cleanup)
         self.home = h = Path(tmp.name)
-        root = h / ".config/wxpusher-agent-notify-hook"
+        root = h / ".wxpusher-agent-notify-hook"
         root.mkdir(parents=True)
         self.targets = {"codex": h / ".codex/hooks.json", "claude": h / ".claude/settings.json"}
         for mock in (patch.multiple(app, ROOT=root, SECRET=root / "spt", PROGRAM=root / "wxpusher_hook.py",
+                                    LEGACY=h / ".config/wxpusher-agent-notify-hook",
                                     CONFIG=root / "config.json", CLI=h / ".local/bin/wxpusher-hook",
                                     TARGETS=self.targets, CODEX=h / ".codex", CLAUDE=h / ".claude"),
                      patch.dict(os.environ, {"HOME": str(h), "WXPUSHER_SPT": FAKE, "PATH": os.environ["PATH"]},
@@ -239,3 +240,43 @@ class Isolated(unittest.TestCase):
         r = self.run_cli("bash", "-s", "--", "--yes", stdin=(SOURCE / "install.sh").read_text(), **env)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("校验失败", r.stderr)
+
+    def test_default_install(self):
+        result = self.run_cli(sys.executable, "-I", SOURCE / "wxpusher_hook.py", "install", "--tools", "both")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(app.read_json(app.CONFIG)["mode"], "full")
+        self.assertFalse(app.LEGACY.exists())
+        self.assertEqual(app.APP_URL, "https://wxpusher.zjiecode.com/download/")
+        for name in ("README.md", "README_EN.md"):
+            self.assertIn(app.APP_URL, (SOURCE / name).read_text())
+
+    def prepare_legacy(self):
+        self.install("--mode", "preview")
+        app.atomic(app.SECRET, FAKE.encode())
+        app.atomic(app.ROOT / "backups/original", b"saved")
+        app.LEGACY.parent.mkdir(exist_ok=True)
+        app.ROOT.rename(app.LEGACY)
+        for path in [*self.targets.values(), app.CLI]:
+            path.write_text(path.read_text().replace(app.ROOT.name, ".config/wxpusher-agent-notify-hook"))
+        os.environ.pop("WXPUSHER_SPT")
+
+    def test_migrate(self):
+        self.prepare_legacy()
+        self.install("--tools", "claude")
+        self.assertEqual(app.settings()["mode"], "preview")
+        self.assertEqual(app.token(), FAKE)
+        self.assertEqual((app.ROOT / "backups/original").read_bytes(), b"saved")
+        self.assertFalse(app.LEGACY.exists())
+        for path in self.targets.values():
+            self.assertNotIn(str(app.LEGACY), path.read_text())
+            self.assertEqual(len(app.read_json(path)["hooks"]["Stop"]), 1)
+        self.assertEqual(self.run_cli(app.CLI, "doctor").returncode, 0)
+
+    def test_migration_rollback(self):
+        self.prepare_legacy()
+        previous = self.targets["codex"].read_bytes()
+        with patch.object(app, "apply", side_effect=OSError), self.assertRaises(OSError):
+            app.install(type("Args", (), dict(tools="both", mode=None, yes=True, skip_test=True)))
+        self.assertEqual(self.targets["codex"].read_bytes(), previous)
+        self.assertTrue((app.LEGACY / "spt").is_file())
+        self.assertFalse(app.ROOT.exists())

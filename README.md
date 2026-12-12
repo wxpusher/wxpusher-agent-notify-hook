@@ -1,109 +1,103 @@
 # wxpusher-agent-notify-hook
 
-[English](README_EN.md) · [下载 WxPusher App](https://wxpusher.zjiecode.com/docs/download.html) · [获取 SPT](https://wxpusher.zjiecode.com/api/qrcode/RwjGLMOPTYp35zSYQr0HxbCPrV9eU0wKVBXU1D5VVtya0cQXEJWPjqBdW3gKLifS.jpg)
+手机上没打开 Codex 或 Claude，也能及时知道 AI 做到了哪一步。电脑上的助手完成回复，或 Claude Code 需要你授权时，WxPusher 会把消息发到手机。你可以先读结果，再决定是否回到会话继续处理。
 
-让电脑上的 Codex 或 Claude Code 继续工作。即使手机上没打开 Codex 或 Claude，也能通过 WxPusher 及时知道哪一轮结束了、哪个请求在等你处理。看到提醒后，回到相应客户端查看结果、授权或继续提问。
+```mermaid
+sequenceDiagram
+    participant A as 电脑上的 Codex / Claude Code
+    participant H as 本地 Hook
+    participant W as WxPusher
+    actor U as 手机用户
+    A->>H: 本轮结束，或 Claude Code 需要处理
+    H->>W: 用 SPT 发送 HTML 消息
+    W-->>U: 手机收到通知
+    alt 本轮已完成
+        U->>U: 阅读会话标题和回复
+    else 需要授权、回答或重试
+        U->>A: 打开对应会话处理
+    end
+```
 
-> **✅ Codex · 本轮已完成 · my-app**<br>
-> 打开对应会话查看回复。
->
-> **🔔 Claude Code · 等待授权 · my-app**<br>
-> 请回到 Claude Code 会话处理请求。
-
-消息统一使用 HTML。无需自建服务、注册推送应用或安装 Python 第三方包。手机只需登录 WxPusher 并开启系统通知。Hook 不会代你批准操作，也不提供远程控制。
+[English](README_EN.md) · [下载 WxPusher App](https://wxpusher.zjiecode.com/download/) · [扫码获取 SPT](https://wxpusher.zjiecode.com/api/qrcode/RwjGLMOPTYp35zSYQr0HxbCPrV9eU0wKVBXU1D5VVtya0cQXEJWPjqBdW3gKLifS.jpg)
 
 ## 一键安装
 
-在运行 AI 客户端的电脑、WSL 或 SSH 主机上安装一次，当前用户的各个项目均可使用。需要 Bash、Python 3.9+（含 ssl 和 sqlite3）以及支持相应 Hook 的客户端。原生 Windows 暂未支持。
-
-**仓库可公开访问时**，使用 curl 安装。
+在运行 Codex 或 Claude Code 的电脑上执行。通过 SSH 或 WSL 开发时，在运行助手的环境里安装。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wxpusher/wxpusher-agent-notify-hook/main/install.sh | bash
 ```
 
-**私有仓库**请用有读取权限且已登录的 GitHub CLI。
+支持 macOS、Linux 和 WSL。需要 Bash、curl 和 Python 3.9 及以上版本，无需安装第三方 Python 包。如果已下载源码，在仓库目录运行 `bash install.sh` 即可。
 
-```bash
-gh api --hostname github.com 'repos/wxpusher/wxpusher-agent-notify-hook/contents/install.sh?ref=main' -H 'Accept: application/vnd.github.raw+json' | bash -s -- --github
-```
+1. **选择客户端**。可单独安装到 Codex 或 Claude Code，也可以同时安装。一次安装对当前用户的所有项目生效。
+2. **连接手机**。扫描终端第一个二维码[下载 WxPusher App](https://wxpusher.zjiecode.com/download/)，登录并允许系统通知。
+3. **填写 SPT**。在 App 个人页复制 SPT，或用微信扫描终端第二个二维码获取。把以 `SPT_` 开头的完整凭证粘贴到终端，输入时不会回显。
+4. **确认收信**。收到测试消息后，在终端输入 `y`，安装器会备份并更新客户端配置。
+5. **验证实际会话**。重启客户端。在 Codex 中输入 `/hooks`，审核并信任本工具的 `Stop` 命令。Claude Code 按客户端提示确认。让助手「只回复 OK」，手机应收到对应的完成通知。
 
-也可以先检查源码，进入已克隆的仓库执行 `bash install.sh`。安装器会校验 Python 文件的 SHA-256。校验用于检测文件不一致，仍需信任安装来源。
+## 会收到什么
 
-1. 选择 Codex、Claude Code 或两者。选择通知内容，默认仅发送状态。
-2. 扫描终端中的二维码下载 WxPusher App，登录后允许通知。已有 App 可以跳过。
-3. 在 App 的个人页找到 SPT，或用微信扫描第二个二维码。把完整的 `SPT_` 凭证粘贴到终端，输入不会回显。请使用与接收消息相同的账号。
-4. 检查手机，收到测试消息后输入 `y`。确认后安装器才会写入配置。
-5. 重启客户端。在 Codex 的 `/hooks` 中审核并信任本工具的 **Stop** 命令。Claude Code 按客户端提示确认配置。分别发一句「只回复 OK」，检查能否收到对应工具的通知。
+例如，你让 Codex 跑完测试后总结结果，离开电脑后可以在手机上看到这样的消息。
 
-如果客户端已经有项目级 WxPusher 脚本，请移除原规则，避免同一事件发送两次。安装器只管理本工具添加的命令。
+> **✅ Codex · 本轮已完成 · 修复订单导出**
+>
+> 项目 · **shop-api**
+>
+> 会话 · 修复订单导出
+>
+> 已修复中文文件名乱码。新增 2 个回归测试，全部 48 个测试通过。
 
-## 什么时候会通知
-
-| 客户端 | 事件 | 手机提示 |
+| 手机提醒 | 触发条件 | 接下来可以做什么 |
 | --- | --- | --- |
-| Codex、Claude Code | 主会话 Stop | 本轮已完成 |
-| Claude Code | Notification 中的 permission_prompt | 等待授权 |
-| Claude Code | elicitation_dialog、elicitation_url_dialog、agent_needs_input | 等待回答或处理 |
-| Claude Code | StopFailure | 响应失败 |
+| 本轮已完成 | Codex 或 Claude Code 结束本轮回复 | 阅读结果，决定是否继续提问 |
+| 等待授权 | Claude Code 发出权限提醒 | 回到原会话检查并批准或拒绝 |
+| 等待回答或处理 | Claude Code 发出输入请求 | 回到原会话回答问题或完成操作 |
+| 响应失败 | Claude Code 发出 `StopFailure` | 查看原因并决定是否重试 |
 
-一轮回复结束不代表业务任务成功。用户中断、子代理结束、普通工具调用、后台任务完成和空闲事件均不提醒。Codex 当前只注册 Stop。Claude Code 何时发出等待事件取决于版本、宿主和输入状态。详见 [Codex Hooks](https://developers.openai.com/codex/hooks/) 和 [Claude Code Hooks](https://code.claude.com/docs/en/hooks)。
+默认使用 `full` 模式，完成通知以 HTML 发送项目名、会话标题和最后一轮回复，正文最多 10000 字。标题不可用时仍会发送回复。通知只表示本轮响应结束，任务是否成功请以回复内容为准。授权和回答都在原客户端完成。
 
-## 常用命令
+不会为每次工具调用、子代理结束或空闲状态发送提醒。等待提醒取决于 Claude Code 版本和实际发出的事件。详见 [Codex Hooks](https://developers.openai.com/codex/hooks/) 和 [Claude Code Hooks](https://code.claude.com/docs/en/hooks)。
 
-命令安装在 `~/.local/bin/wxpusher-hook`。如果终端找不到它，请使用完整路径或把 `~/.local/bin` 加入 PATH。
+## 日常使用
 
 ```bash
-wxpusher-hook status                          # 查看开关和各客户端最近一次发送状态
-wxpusher-hook doctor                          # 检查凭证格式、文件权限和注册配置
-wxpusher-hook test                            # 向手机发送一条真实的通道测试消息
-wxpusher-hook config                          # 修改内容模式或更换 SPT
-wxpusher-hook config --mode preview           # 仅修改通知内容
-wxpusher-hook config --waiting off            # 关闭等待提醒
-wxpusher-hook config --stop on --failure on
-wxpusher-hook disable                         # 暂停所有提醒
-wxpusher-hook enable                          # 恢复
-wxpusher-hook update                          # 从公开 main 分支更新
-wxpusher-hook update --source .               # 私有仓库在本地 git pull 后更新
-wxpusher-hook uninstall                       # 保留本地 SPT 和备份
-wxpusher-hook uninstall --purge               # 同时移除本工具保存的 SPT
+wxpusher-hook status                   # 查看当前模式和最近一次发送结果
+wxpusher-hook test                     # 向手机发送一条测试消息
+wxpusher-hook config                   # 更换 SPT 或修改通知模式
+wxpusher-hook config --waiting off     # 关闭等待提醒，改为 on 可恢复
+wxpusher-hook disable                  # 暂停通知
+wxpusher-hook enable                   # 恢复通知
+wxpusher-hook update                   # 更新到最新版本
+wxpusher-hook uninstall                # 卸载，保留 SPT 和备份
+wxpusher-hook uninstall --purge        # 卸载并删除本地 SPT
 ```
 
-重复安装会更新选中工具的规则，保留其他规则。修改前备份客户端 JSON，写入异常时尝试回滚。请在与安装时相同的自定义目录环境下更新或卸载。升级后请重新检查客户端信任状态。
+只想看前 500 字时运行 `wxpusher-hook config --mode preview`，只看状态用 `--mode status`，恢复完整回复用 `--mode full`。
 
-## 数据和隐私
+配置、凭证和备份保存在 `~/.wxpusher-agent-notify-hook/`。也可以用 `WXPUSHER_SPT` 或 `WXPUSHER_SPT_FILE` 指定凭证。安装器会识别 `CODEX_HOME` 和 `CLAUDE_CONFIG_DIR`。升级时自动迁移旧目录并保留已有设置，命令路径变更后请在 Codex 中重新审核。
 
-| 模式 | 发送到 WxPusher 的内容 |
-| --- | --- |
-| `status`（默认） | 工具名、状态、本地时间、工作目录末级名称 |
-| `preview` | 增加会话标题和最后回复预览，最多 500 字 |
-| `full` | 增加会话标题和最后回复，最多 10000 字 |
+## 常见问题
 
-仅完成通知包含回复。HTML 特殊字符会转义。常见凭证和私钥会尽力过滤，无法识别全部机密。目录名也可能敏感，处理保密项目时请先暂停。详细模式会尝试从事件、Codex 本地状态库或索引、Claude 项目会话记录中读取标题。标题可能包含首条提问。不会主动附加历史对话、工具参数、完整路径或会话 ID，但回复本身可能含有这些信息。
+**找不到 wxpusher-hook 命令**
+使用完整路径 `~/.local/bin/wxpusher-hook`，或将 `~/.local/bin` 加入 PATH。
 
-凭证按 `WXPUSHER_SPT`、`WXPUSHER_SPT_FILE`、`~/.config/wxpusher-agent-notify-hook/spt` 顺序读取。通过向导输入的凭证以本地明文保存，权限 600。环境变量方式不会复制凭证，请确保客户端也能读取这些变量。请勿在命令行、仓库或问题报告中粘贴真实凭证。
+**测试消息也收不到**
+运行 `wxpusher-hook test`。如果接口已接受请求，检查手机登录的账号是否与 SPT 对应，并确认系统允许 WxPusher 发送通知。
 
-- 配置、运行程序、发送结果、短期去重摘要和备份位于 `~/.config/wxpusher-agent-notify-hook/`。备份可能包含其他客户端设置，卸载后按需自行清理。
-- 客户端配置为 `$CODEX_HOME/hooks.json` 和 `$CLAUDE_CONFIG_DIR/settings.json`，默认目录为 `~/.codex`、`~/.claude`。安装器遇到无效 JSON 或符号链接时会停止。
-- 仅向 WxPusher 官方极简推送 HTTPS 接口提交消息，无遥测。网络请求超时 3 秒，整个 Hook 最多约 5 秒，失败时不阻止客户端继续工作。无离线补发。
-- 对有轮次 ID 的相同完成事件去重 10 分钟，其他相同事件去重 5 秒。无轮次 ID 时，短时间内完全相同的回复也可能合并。
+**测试成功，实际会话没有通知**
+运行 `wxpusher-hook doctor`，确认相应客户端已注册、通知已开启。重启客户端，检查 Codex 的 `/hooks` 页面。桌面端和终端可能读取不同的配置目录或环境变量。
 
-## 排查问题
+**同一轮收到了两条通知**
+检查项目中是否还保留旧版 WxPusher 脚本，或其他插件也在发送通知。重复运行安装器会更新本工具的规则，保留其他 Hook。
 
-**测试消息也收不到**　运行 `wxpusher-hook test`。接口接受仅说明推送请求通过，仍需检查 SPT 对应账号、App 登录状态、系统通知和网络。
-
-**测试正常，实际任务没有提醒**　运行 `wxpusher-hook doctor`，检查已安装的客户端、暂停状态和最近事件。重启客户端，确认 Codex `/hooks` 中 Stop 已激活，检查是否禁用了 Hook。桌面端和终端可能使用不同的主目录或环境变量。
-
-**重复收到**　排查旧的项目级脚本、其他插件、Codex 的 notify 和内联 hooks 配置。本项目不会覆盖这些设置。
-
-## 开发与测试
+## 开发
 
 ```bash
 python3 -m unittest discover -s tests -v
-# 修改 Python 入口后同步安装校验值
-python3 checksums.py
+python3 checksums.py  # 修改入口文件后同步安装校验值
 ```
 
-测试在临时目录中运行，拦截网络请求。手动调试时给测试进程设置 `WXPUSHER_DRY_RUN=1` 可以禁止发送。无人值守安装可预先配置凭证文件，执行 `bash install.sh --yes --skip-test --tools both --mode status`。
+自动化测试在临时目录内拦截推送。手动调试时可给测试进程设置 `WXPUSHER_DRY_RUN=1`。
 
-[MIT](LICENSE) · [安全反馈](SECURITY.md)
+[MIT 许可证](LICENSE) · [安全反馈](SECURITY.md)

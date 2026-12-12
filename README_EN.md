@@ -1,50 +1,78 @@
 # wxpusher-agent-notify-hook
 
-[中文](README.md) · [WxPusher app](https://wxpusher.zjiecode.com/docs/download.html) · [SPT QR code](https://wxpusher.zjiecode.com/api/qrcode/RwjGLMOPTYp35zSYQr0HxbCPrV9eU0wKVBXU1D5VVtya0cQXEJWPjqBdW3gKLifS.jpg)
+Get a phone alert when Codex or Claude Code finishes a reply, even with both mobile clients closed. Read the result in WxPusher. If Claude Code needs your input, return to the original session to act.
 
-Get HTML notifications on your phone while the Codex and Claude mobile apps are closed. See when a turn ends or Claude Code needs input, then return to the appropriate client to act. The hook cannot approve requests.
+```mermaid
+sequenceDiagram
+    participant A as Codex / Claude Code
+    participant H as Local hook
+    participant W as WxPusher
+    actor U as Phone user
+    A->>H: Turn ends or Claude Code requests input
+    H->>W: Send an HTML message using your SPT
+    W-->>U: Deliver a phone notification
+    alt Turn complete
+        U->>U: Read the title and reply
+    else Action needed
+        U->>A: Open the session to approve, answer or retry
+    end
+```
+
+[中文](README.md) · [Get the WxPusher app](https://wxpusher.zjiecode.com/download/) · [Get an SPT](https://wxpusher.zjiecode.com/api/qrcode/RwjGLMOPTYp35zSYQr0HxbCPrV9eU0wKVBXU1D5VVtya0cQXEJWPjqBdW3gKLifS.jpg)
 
 ## Install
 
-Use Bash and Python 3.9+ with sqlite3 and ssl on macOS, Linux or WSL. Run on the machine hosting your agent. No pip packages are required.
-
-From a trusted checkout, run `bash install.sh`. For private repositories with GitHub CLI access, use this command.
-
-```bash
-gh api --hostname github.com 'repos/wxpusher/wxpusher-agent-notify-hook/contents/install.sh?ref=main' -H 'Accept: application/vnd.github.raw+json' | bash -s -- --github
-```
-
-For a publicly readable repository, use this command.
+Run this on the machine hosting your agent, including an SSH host or WSL environment.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wxpusher/wxpusher-agent-notify-hook/main/install.sh | bash
 ```
 
-The wizard is in Chinese. Choose Codex (1), Claude Code (2) or both (3). Choose status (1), preview (2) or full reply (3). Scan the first QR code to install WxPusher, sign in and allow notifications. Copy your Simple Push Token from your profile or scan the second code in WeChat. Paste it at the hidden prompt. Enter y after receiving the test message.
+Requires Bash, curl and Python 3.9+ on macOS, Linux or WSL. No third-party Python packages are needed. From a checkout, run `bash install.sh`.
 
-Restart your clients and review the Stop command in Codex via `/hooks`. Ask each agent to reply OK to verify the entire chain. Remove any old project-level WxPusher rules to avoid duplicates.
+The wizard is in Chinese.
 
-## Events and privacy
+1. Choose Codex (1), Claude Code (2) or both (3). The installation applies across projects for your user account.
+2. Scan the first QR code to [install WxPusher](https://wxpusher.zjiecode.com/download/), sign in and allow notifications.
+3. Copy the Simple Push Token (SPT) from your profile or scan the second code in WeChat. Paste the entire token at the hidden prompt.
+4. Enter `y` once the test notification arrives. The installer backs up and updates client settings.
+5. Restart your clients. Review and trust the Stop command in Codex via `/hooks`. Follow any prompts in Claude Code. Ask each client to reply with OK and check your phone.
 
-Both clients report main-turn Stop events. A finished response does not guarantee task success. Claude Code also reports StopFailure and selected Notification events for pending approvals and input. No tool parameters or transcript are attached.
+## Notifications
 
-Status includes tool, time, event and directory basename. Preview adds a title and up to 500 reply characters. Full raises that limit to 10,000. These two modes may read local session metadata or Claude transcripts to recover titles. Titles and responses can contain confidential information despite best-effort filtering. All messages go to WxPusher over HTTPS.
+| Alert | Trigger | Next step |
+| --- | --- | --- |
+| Turn complete | Codex or Claude Code emits Stop | Read the reply and decide whether to follow up |
+| Approval or input needed | Claude Code emits a supported Notification | Return to the session to review the request |
+| Response failed | Claude Code emits StopFailure | Check the error and decide whether to retry |
 
-Local state and backups live under `~/.config/wxpusher-agent-notify-hook/`. The SPT is stored as a mode-600 plaintext file. Environment overrides take precedence in order of `WXPUSHER_SPT`, then `WXPUSHER_SPT_FILE`. Ensure your client inherits them. Agent settings honor `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. Use the same directories during updates and removal.
+The default `full` mode sends an HTML notification with the project name, available session title and up to 10,000 characters of the final reply. A completed turn does not guarantee the task succeeded. Approvals happen in the original client. Tool calls, subagent completions and idle events are ignored.
 
 ## Manage
 
 ```bash
-~/.local/bin/wxpusher-hook doctor
-~/.local/bin/wxpusher-hook test
-~/.local/bin/wxpusher-hook config --mode preview
-~/.local/bin/wxpusher-hook config --waiting off
-~/.local/bin/wxpusher-hook disable
-~/.local/bin/wxpusher-hook enable
-~/.local/bin/wxpusher-hook update --source .
-~/.local/bin/wxpusher-hook uninstall --purge
+wxpusher-hook status
+wxpusher-hook test
+wxpusher-hook config                   # Change token or mode
+wxpusher-hook config --mode preview    # First 500 characters
+wxpusher-hook config --mode status     # Status only
+wxpusher-hook config --mode full       # Restore full replies
+wxpusher-hook config --waiting off
+wxpusher-hook disable
+wxpusher-hook enable
+wxpusher-hook update
+wxpusher-hook uninstall                # Keep the SPT and backups
+wxpusher-hook uninstall --purge        # Also remove the local SPT
 ```
 
-Uninstall keeps backups and preserves the SPT unless given --purge. Check the app account, OS permissions and client hook trust if messages are missing. Set WXPUSHER_DRY_RUN=1 for offline testing. Run `python3 -m unittest discover -s tests -v` and refresh hashes with `python3 checksums.py` after edits.
+Settings, the SPT and backups live in `~/.wxpusher-agent-notify-hook/`. You can supply a token using `WXPUSHER_SPT` or `WXPUSHER_SPT_FILE`. The installer honors `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. Updates migrate the previous directory and preserve existing preferences. Review the new command in Codex after a path change.
 
-[MIT](LICENSE)
+## Troubleshooting
+
+If the shell cannot find the command, use `~/.local/bin/wxpusher-hook`. If the test message fails, check the app account, SPT and OS notification permissions. If only real sessions fail, run `wxpusher-hook doctor`, restart your client and inspect hook trust. For duplicates, check for older project-level scripts.
+
+## Development
+
+Run `python3 -m unittest discover -s tests -v` and refresh hashes with `python3 checksums.py` after editing the entry point. Set `WXPUSHER_DRY_RUN=1` to suppress delivery during manual tests.
+
+[MIT license](LICENSE) · [Report a security issue](SECURITY.md)
